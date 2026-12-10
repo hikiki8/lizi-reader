@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111">
+<title>栗子漫画 · 网页阅读器</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{background:#111;color:#e8e8ea;font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+.hide{display:none!important}
+header{position:sticky;top:0;z-index:20;background:#18181b;border-bottom:1px solid #27272a;padding:10px 14px;display:flex;align-items:center;gap:10px}
+header h1{font-size:16px;font-weight:600;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header button{background:none;border:0;color:#e8e8ea;font-size:20px;padding:4px 6px;cursor:pointer}
+.searchbar{display:flex;gap:8px;padding:12px 14px}
+.searchbar input{flex:1;background:#1f1f23;border:1px solid #2f2f35;border-radius:10px;padding:10px 14px;color:#e8e8ea;font-size:15px;outline:none}
+.searchbar input:focus{border-color:#4f7cff}
+.searchbar button{background:#4f7cff;border:0;border-radius:10px;color:#fff;padding:0 18px;font-size:15px;cursor:pointer}
+.sec-title{padding:16px 14px 8px;font-size:13px;color:#8a8a92;letter-spacing:.5px}
+.list{padding:0 14px}
+.card{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid #1f1f23;cursor:pointer}
+.card:active{opacity:.7}
+.card img{width:72px;height:100px;object-fit:cover;border-radius:8px;background:#222;flex:none}
+.card .info{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center}
+.card .name{font-size:15px;font-weight:600;margin-bottom:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .meta{font-size:12px;color:#8a8a92;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .tag{display:inline-block;font-size:11px;color:#7aa2ff;background:#1a2233;padding:1px 7px;border-radius:5px;margin-right:6px}
+
+.detail-head{display:flex;gap:14px;padding:16px 14px}
+.detail-head img{width:110px;height:152px;object-fit:cover;border-radius:10px;background:#222;flex:none}
+.detail-head .dh{flex:1;min-width:0}
+.detail-head h2{font-size:19px;margin-bottom:8px;line-height:1.3}
+.detail-head .au{font-size:13px;color:#8a8a92;margin-bottom:6px}
+.detail-head .st{font-size:12px;color:#8a8a92}
+.desc{padding:0 14px 12px;font-size:13px;color:#a8a8b0;line-height:1.7}
+.chapters{padding:0 14px 20px}
+.ch-item{padding:12px 4px;border-bottom:1px solid #1f1f23;font-size:14px;display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+.ch-item:active{background:#1a1a1f}
+.ch-item .read{font-size:11px;color:#4f7cff}
+
+#reader{background:#000}
+#reader .toolbar{position:fixed;top:0;left:0;right:0;z-index:30;background:rgba(20,20,22,.96);border-bottom:1px solid #27272a;padding:10px 14px;display:flex;align-items:center;gap:10px;backdrop-filter:blur(8px)}
+#reader .toolbar .t{flex:1;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#reader .toolbar button{background:#26262b;border:0;color:#e8e8ea;border-radius:8px;padding:7px 12px;font-size:13px;cursor:pointer}
+#reader .toolbar button:disabled{opacity:.35}
+.pages{padding-top:52px}
+.pages img{display:block;width:100%;height:auto;min-height:260px;background:#0a0a0a;object-fit:contain}
+.pages img.bad{min-height:0;height:60px;object-fit:contain;opacity:.5}
+.pages .ph{width:100%;height:60vh;display:flex;align-items:center;justify-content:center;color:#555;font-size:13px}
+.footer{padding:24px 14px 60px;text-align:center;color:#666;font-size:13px}
+.footer button{margin:8px 6px 0;background:#26262b;border:0;color:#e8e8ea;border-radius:10px;padding:10px 18px;font-size:14px;cursor:pointer}
+.toast{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);background:rgba(40,40,46,.96);color:#fff;padding:10px 18px;border-radius:10px;font-size:13px;z-index:99;opacity:0;transition:.25s;pointer-events:none}
+.toast.show{opacity:1}
+.spin{width:18px;height:18px;border:2px solid #333;border-top-color:#4f7cff;border-radius:50%;animation:sp .8s linear infinite;display:inline-block;vertical-align:-3px;margin-right:6px}
+@keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<div id="home">
+  <header><h1>栗子漫画</h1></header>
+  <div class="searchbar">
+    <input id="q" placeholder="搜漫画名 / 作者" enterkeyhint="search">
+    <button onclick="doSearch()">搜索</button>
+  </div>
+  <div id="homeList"></div>
+</div>
+
+<div id="detail" class="hide">
+  <header>
+    <button onclick="goHome()">‹</button>
+    <h1 id="dTitle">详情</h1>
+  </header>
+  <div id="detailBody"></div>
+</div>
+
+<div id="reader" class="hide">
+  <div class="toolbar">
+    <button onclick="closeReader()">‹ 返回</button>
+    <div class="t" id="rTitle">阅读</div>
+    <button id="btnPrev" onclick="prevChapter()">上一话</button>
+    <button id="btnNext" onclick="nextChapter()">下一话</button>
+  </div>
+  <div class="pages" id="pages"></div>
+  <div class="footer" id="readerFooter"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============ 常量 ============ */
+const SECRET = "q2sIObYXCp2uBZgCNBlY93J3z67hK0wS";
+const BASE   = "https://mh.lizimh.net";
+const PIC    = "https://media.imgo.buzz";
+const BATCH  = 20;   /* 每批渲染多少页 */
+
+/* 内嵌页数表：chapter_id -> {dir, pages, ext, name, comic} */
+const PICS_MAP = {"277608":{"dir":"/3/26824/492177","pages":39,"ext":"jpg","name":"第01话","comic":"葬送者芙莉莲"},"277905":{"dir":"/3/26824/721107","pages":110,"ext":"jpg","name":"第01卷","comic":"葬送者芙莉莲"},"277948":{"dir":"/3/26824/544384","pages":12,"ext":"jpg","name":"1-3卷附赠","comic":"葬送者芙莉莲"},"277609":{"dir":"/3/26824/498197","pages":38,"ext":"jpg","name":"第02话","comic":"葬送者芙莉莲"},"277908":{"dir":"/3/26824/721108","pages":116,"ext":"jpg","name":"第02卷","comic":"葬送者芙莉莲"},"277610":{"dir":"/3/26824/498198","pages":38,"ext":"jpg","name":"第03话","comic":"葬送者芙莉莲"},"277910":{"dir":"/3/26824/721109","pages":117,"ext":"jpg","name":"第03卷","comic":"葬送者芙莉莲"},"277611":{"dir":"/3/26824/500873","pages":22,"ext":"jpg","name":"第04话","comic":"葬送者芙莉莲"},"277919":{"dir":"/3/26824/721110","pages":108,"ext":"jpg","name":"第04卷","comic":"葬送者芙莉莲"},"277613":{"dir":"/3/26824/501683","pages":24,"ext":"jpg","name":"第05话","comic":"葬送者芙莉莲"},"277926":{"dir":"/3/26824/721111","pages":105,"ext":"jpg","name":"第05卷","comic":"葬送者芙莉莲"},"277614":{"dir":"/3/26824/502116","pages":22,"ext":"jpg","name":"第06话","comic":"葬送者芙莉莲"},"277927":{"dir":"/3/26824/722297","pages":192,"ext":"jpg","name":"第06卷","comic":"葬送者芙莉莲"},"277615":{"dir":"/3/26824/504748","pages":25,"ext":"jpg","name":"第07话","comic":"葬送者芙莉莲"},"277933":{"dir":"/3/26824/722298","pages":188,"ext":"jpg","name":"第07卷","comic":"葬送者芙莉莲"},"277616":{"dir":"/3/26824/505946","pages":22,"ext":"jpg","name":"第08话","comic":"葬送者芙莉莲"},"277942":{"dir":"/3/26824/722299","pages":192,"ext":"jpg","name":"第08卷","comic":"葬送者芙莉莲"},"277617":{"dir":"/3/26824/506841","pages":24,"ext":"jpg","name":"第09话","comic":"葬送者芙莉莲"},"277943":{"dir":"/3/26824/722300","pages":192,"ext":"jpg","name":"第09卷","comic":"葬送者芙莉莲"},"277618":{"dir":"/3/26824/510740","pages":24,"ext":"jpg","name":"第10话","comic":"葬送者芙莉莲"},"277946":{"dir":"/3/26824/720908","pages":196,"ext":"jpg","name":"第10卷","comic":"葬送者芙莉莲"},"277621":{"dir":"/3/26824/511670","pages":24,"ext":"jpg","name":"第11话","comic":"葬送者芙莉莲"},"277947":{"dir":"/3/26824/743080","pages":191,"ext":"jpg","name":"第11卷","comic":"葬送者芙莉莲"},"277624":{"dir":"/3/26824/512634","pages":22,"ext":"jpg","name":"第12话","comic":"葬送者芙莉莲"},"277625":{"dir":"/3/26824/513764","pages":22,"ext":"jpg","name":"第13话","comic":"葬送者芙莉莲"},"2300673":{"dir":"/3/26824/887144","pages":196,"ext":"jpg","name":"第13卷","comic":"葬送者芙莉莲"},"277626":{"dir":"/3/26824/515906","pages":22,"ext":"jpg","name":"第14话","comic":"葬送者芙莉莲"},"2300674":{"dir":"/3/26824/887145","pages":195,"ext":"jpg","name":"第14卷","comic":"葬送者芙莉莲"},"277627":{"dir":"/3/26824/516947","pages":22,"ext":"jpg","name":"第15话","comic":"葬送者芙莉莲"},"2300675":{"dir":"/3/26824/887146","pages":192,"ext":"jpg","name":"第15卷","comic":"葬送者芙莉莲"},"277629":{"dir":"/3/26824/517308","pages":22,"ext":"jpg","name":"第16话","comic":"葬送者芙莉莲"},"277632":{"dir":"/3/26824/519918","pages":24,"ext":"jpg","name":"第17话","comic":"葬送者芙莉莲"},"277635":{"dir":"/3/26824/520635","pages":22,"ext":"jpg","name":"第18话","comic":"葬送者芙莉莲"},"277639":{"dir":"/3/26824/522044","pages":22,"ext":"jpg","name":"第19话","comic":"葬送者芙莉莲"},"277645":{"dir":"/3/26824/523665","pages":22,"ext":"jpg","name":"第20话","comic":"葬送者芙莉莲"},"277646":{"dir":"/3/26824/525037","pages":22,"ext":"jpg","name":"第21话","comic":"葬送者芙莉莲"},"277649":{"dir":"/3/26824/525271","pages":26,"ext":"jpg","name":"第22话","comic":"葬送者芙莉莲"},"277655":{"dir":"/3/26824/526913","pages":21,"ext":"jpg","name":"第23话","comic":"葬送者芙莉莲"},"277656":{"dir":"/3/26824/528020","pages":21,"ext":"jpg","name":"第24话","comic":"葬送者芙莉莲"},"277663":{"dir":"/3/26824/528986","pages":21,"ext":"jpg","name":"第25话","comic":"葬送者芙莉莲"},"277664":{"dir":"/3/26824/530575","pages":21,"ext":"jpg","name":"第26话","comic":"葬送者芙莉莲"},"277665":{"dir":"/3/26824/531301","pages":22,"ext":"jpg","name":"第27话","comic":"葬送者芙莉莲"},"277666":{"dir":"/3/26824/532482","pages":21,"ext":"jpg","name":"第28话","comic":"葬送者芙莉莲"},"277667":{"dir":"/3/26824/533660","pages":21,"ext":"jpg","name":"第29话","comic":"葬送者芙莉莲"},"277669":{"dir":"/3/26824/534191","pages":21,"ext":"jpg","name":"第30话","comic":"葬送者芙莉莲"},"277675":{"dir":"/3/26824/537162","pages":19,"ext":"jpg","name":"第31话","comic":"葬送者芙莉莲"},"277680":{"dir":"/3/26824/541113","pages":21,"ext":"jpg","name":"第32话","comic":"葬送者芙莉莲"},"277681":{"dir":"/3/26824/541448","pages":21,"ext":"jpg","name":"第33话","comic":"葬送者芙莉莲"},"277682":{"dir":"/3/26824/545618","pages":21,"ext":"jpg","name":"第34话","comic":"葬送者芙莉莲"},"277686":{"dir":"/3/26824/546236","pages":20,"ext":"jpg","name":"第35话","comic":"葬送者芙莉莲"},"277687":{"dir":"/3/26824/547173","pages":19,"ext":"jpg","name":"第36话","comic":"葬送者芙莉莲"},"277688":{"dir":"/3/26824/549871","pages":23,"ext":"jpg","name":"第37话","comic":"葬送者芙莉莲"},"277689":{"dir":"/3/26824/550174","pages":21,"ext":"jpg","name":"第38话","comic":"葬送者芙莉莲"},"277692":{"dir":"/3/26824/551665","pages":20,"ext":"jpg","name":"第39话","comic":"葬送者芙莉莲"},"277693":{"dir":"/3/26824/554284","pages":20,"ext":"jpg","name":"第40话","comic":"葬送者芙莉莲"},"277694":{"dir":"/3/26824/554554","pages":21,"ext":"jpg","name":"第41话","comic":"葬送者芙莉莲"},"277695":{"dir":"/3/26824/559756","pages":21,"ext":"jpg","name":"第43话","comic":"葬送者芙莉莲"},"277697":{"dir":"/3/26824/559757","pages":20,"ext":"jpg","name":"第44话","comic":"葬送者芙莉莲"},"277702":{"dir":"/3/26824/559969","pages":19,"ext":"jpg","name":"第45话","comic":"葬送者芙莉莲"},"277705":{"dir":"/3/26824/559970","pages":17,"ext":"jpg","name":"第46话","comic":"葬送者芙莉莲"},"277706":{"dir":"/3/26824/561415","pages":18,"ext":"jpg","name":"第47话","comic":"葬送者芙莉莲"},"277708":{"dir":"/3/26824/562492","pages":18,"ext":"jpg","name":"第48话","comic":"葬送者芙莉莲"},"277709":{"dir":"/3/26824/564917","pages":18,"ext":"jpg","name":"第49话","comic":"葬送者芙莉莲"},"277710":{"dir":"/3/26824/566271","pages":18,"ext":"jpg","name":"第50话","comic":"葬送者芙莉莲"},"277711":{"dir":"/3/26824/568592","pages":17,"ext":"jpg","name":"第51话","comic":"葬送者芙莉莲"},"277714":{"dir":"/3/26824/569657","pages":18,"ext":"jpg","name":"第52话","comic":"葬送者芙莉莲"},"277718":{"dir":"/3/26824/571085","pages":18,"ext":"jpg","name":"第53话","comic":"葬送者芙莉莲"},"277719":{"dir":"/3/26824/573166","pages":18,"ext":"jpg","name":"第54话","comic":"葬送者芙莉莲"},"277720":{"dir":"/3/26824/573167","pages":18,"ext":"jpg","name":"第55话","comic":"葬送者芙莉莲"},"277724":{"dir":"/3/26824/574898","pages":18,"ext":"jpg","name":"第56话","comic":"葬送者芙莉莲"},"277726":{"dir":"/3/26824/575632","pages":20,"ext":"jpg","name":"第57话 第三轮考试","comic":"葬送者芙莉莲"},"277728":{"dir":"/3/26824/577495","pages":19,"ext":"jpg","name":"第58话","comic":"葬送者芙莉莲"},"277729":{"dir":"/3/26824/579090","pages":18,"ext":"jpg","name":"第59话","comic":"葬送者芙莉莲"},"277732":{"dir":"/3/26824/580608","pages":18,"ext":"jpg","name":"第60话","comic":"葬送者芙莉莲"},"277733":{"dir":"/3/26824/581960","pages":19,"ext":"jpg","name":"第61话","comic":"葬送者芙莉莲"},"277736":{"dir":"/3/26824/584594","pages":18,"ext":"jpg","name":"第62话","comic":"葬送者芙莉莲"},"277737":{"dir":"/3/26824/586121","pages":18,"ext":"jpg","name":"第63话","comic":"葬送者芙莉莲"},"277741":{"dir":"/3/26824/587280","pages":16,"ext":"jpg","name":"第64话","comic":"葬送者芙莉莲"},"277742":{"dir":"/3/26824/589835","pages":18,"ext":"jpg","name":"第65话","comic":"葬送者芙莉莲"},"277745":{"dir":"/3/26824/590920","pages":20,"ext":"jpg","name":"第66话 喜欢的地方","comic":"葬送者芙莉莲"},"277746":{"dir":"/3/26824/592093","pages":19,"ext":"jpg","name":"第67话 安静而惬意的时光","comic":"葬送者芙莉莲"},"277747":{"dir":"/3/26824/593249","pages":20,"ext":"jpg","name":"第68话 北部高原","comic":"葬送者芙莉莲"},"277748":{"dir":"/3/26824/594677","pages":18,"ext":"jpg","name":"第69话","comic":"葬送者芙莉莲"},"277749":{"dir":"/3/26824/595797","pages":20,"ext":"jpg","name":"第70话 诺尔姆商会","comic":"葬送者芙莉莲"},"277750":{"dir":"/3/26824/598150","pages":20,"ext":"jpg","name":"第71话 讨伐任务","comic":"葬送者芙莉莲"},"277752":{"dir":"/3/26824/599331","pages":18,"ext":"jpg","name":"第72话 试看版","comic":"葬送者芙莉莲"},"277753":{"dir":"/3/26824/600785","pages":20,"ext":"jpg","name":"第73话 遭遇战","comic":"葬送者芙莉莲"},"277754":{"dir":"/3/26824/602003","pages":21,"ext":"jpg","name":"第74话 神技之雷弗尔迪","comic":"葬送者芙莉莲"},"277755":{"dir":"/3/26824/603060","pages":20,"ext":"jpg","name":"第75话 散雾魔法","comic":"葬送者芙莉莲"},"277759":{"dir":"/3/26824/604267","pages":20,"ext":"jpg","name":"第76话 了断","comic":"葬送者芙莉莲"},"277761":{"dir":"/3/26824/606647","pages":20,"ext":"jpg","name":"第77话 龙群","comic":"葬送者芙莉莲"},"277765":{"dir":"/3/26824/608884","pages":18,"ext":"jpg","name":"第78话","comic":"葬送者芙莉莲"},"277769":{"dir":"/3/26824/610079","pages":20,"ext":"jpg","name":"第79话 托尔大溪谷","comic":"葬送者芙莉莲"},"277770":{"dir":"/3/26824/611310","pages":20,"ext":"jpg","name":"第80话 圣雪结晶","comic":"葬送者芙莉莲"},"277771":{"dir":"/3/26824/612603","pages":20,"ext":"jpg","name":"第81话 黄金乡","comic":"葬送者芙莉莲"},"277772":{"dir":"/3/26824/615252","pages":20,"ext":"jpg","name":"第82话 万物成金魔法","comic":"葬送者芙莉莲"},"277773":{"dir":"/3/26824/616693","pages":20,"ext":"jpg","name":"第83话 支配石环","comic":"葬送者芙莉莲"},"277774":{"dir":"/3/26824/617681","pages":20,"ext":"jpg","name":"第84话 不知死活","comic":"葬送者芙莉莲"},"277775":{"dir":"/3/26824/620341","pages":20,"ext":"jpg","name":"第85话 恶意","comic":"葬送者芙莉莲"},"277778":{"dir":"/3/26824/621620","pages":20,"ext":"jpg","name":"第86话 对话","comic":"葬送者芙莉莲"},"277780":{"dir":"/3/26824/622788","pages":20,"ext":"jpg","name":"第87话 善意","comic":"葬送者芙莉莲"},"277782":{"dir":"/3/26824/624033","pages":19,"ext":"jpg","name":"第88话 索莉缇尔","comic":"葬送者芙莉莲"},"277783":{"dir":"/3/26824/625136","pages":20,"ext":"jpg","name":"第89话 罪恶感","comic":"葬送者芙莉莲"},"277784":{"dir":"/3/26824/627745","pages":18,"ext":"jpg","name":"第90话","comic":"葬送者芙莉莲"},"277792":{"dir":"/3/26824/628882","pages":18,"ext":"jpg","name":"第91话","comic":"葬送者芙莉莲"},"277795":{"dir":"/3/26824/631323","pages":19,"ext":"jpg","name":"第92话","comic":"葬送者芙莉莲"},"277800":{"dir":"/3/26824/632502","pages":18,"ext":"jpg","name":"第93话","comic":"葬送者芙莉莲"},"277803":{"dir":"/3/26824/637456","pages":18,"ext":"jpg","name":"第94话","comic":"葬送者芙莉莲"},"277804":{"dir":"/3/26824/638925","pages":17,"ext":"jpg","name":"第95话","comic":"葬送者芙莉莲"},"277805":{"dir":"/3/26824/641472","pages":18,"ext":"jpg","name":"第96话","comic":"葬送者芙莉莲"},"277806":{"dir":"/3/26824/645616","pages":24,"ext":"jpg","name":"第97话","comic":"葬送者芙莉莲"},"277808":{"dir":"/3/26824/646848","pages":18,"ext":"jpg","name":"第98话","comic":"葬送者芙莉莲"},"277815":{"dir":"/3/26824/651779","pages":18,"ext":"jpg","name":"第99话","comic":"葬送者芙莉莲"},"277816":{"dir":"/3/26824/655708","pages":20,"ext":"jpg","name":"第100话","comic":"葬送者芙莉莲"},"277817":{"dir":"/3/26824/658213","pages":18,"ext":"jpg","name":"第101话","comic":"葬送者芙莉莲"},"277818":{"dir":"/3/26824/659597","pages":18,"ext":"jpg","name":"第102话","comic":"葬送者芙莉莲"},"277819":{"dir":"/3/26824/661880","pages":18,"ext":"jpg","name":"第103话","comic":"葬送者芙莉莲"},"277821":{"dir":"/3/26824/665534","pages":18,"ext":"jpg","name":"第104话","comic":"葬送者芙莉莲"},"277825":{"dir":"/3/26824/668702","pages":18,"ext":"jpg","name":"第105话","comic":"葬送者芙莉莲"},"277826":{"dir":"/3/26824/670802","pages":18,"ext":"jpg","name":"第106话","comic":"葬送者芙莉莲"},"277828":{"dir":"/3/26824/675139","pages":18,"ext":"jpg","name":"第107话","comic":"葬送者芙莉莲"},"277829":{"dir":"/3/26824/685324","pages":17,"ext":"jpg","name":"第108话","comic":"葬送者芙莉莲"},"277830":{"dir":"/3/26824/686406","pages":18,"ext":"jpg","name":"第109话","comic":"葬送者芙莉莲"},"277835":{"dir":"/3/26824/687344","pages":16,"ext":"jpg","name":"第110话","comic":"葬送者芙莉莲"},"277840":{"dir":"/3/26824/713132","pages":18,"ext":"jpg","name":"第111话","comic":"葬送者芙莉莲"},"277841":{"dir":"/3/26824/714368","pages":16,"ext":"jpg","name":"第112话","comic":"葬送者芙莉莲"},"277843":{"dir":"/3/26824/716712","pages":18,"ext":"jpg","name":"第113话","comic":"葬送者芙莉莲"},"277844":{"dir":"/3/26824/717740","pages":18,"ext":"jpg","name":"第114话","comic":"葬送者芙莉莲"},"277851":{"dir":"/3/26824/720045","pages":18,"ext":"jpg","name":"第115话","comic":"葬送者芙莉莲"},"277852":{"dir":"/3/26824/722325","pages":18,"ext":"jpg","name":"第116话","comic":"葬送者芙莉莲"},"277855":{"dir":"/3/26824/724461","pages":20,"ext":"jpg","name":"第117话","comic":"葬送者芙莉莲"},"277856":{"dir":"/3/26824/727796","pages":22,"ext":"jpg","name":"第118话","comic":"葬送者芙莉莲"},"277857":{"dir":"/3/26824/728912","pages":18,"ext":"jpg","name":"第119话","comic":"葬送者芙莉莲"},"277858":{"dir":"/3/26824/732470","pages":18,"ext":"jpg","name":"第120话","comic":"葬送者芙莉莲"},"277859":{"dir":"/3/26824/734640","pages":18,"ext":"jpg","name":"第121话","comic":"葬送者芙莉莲"},"277864":{"dir":"/3/26824/735950","pages":17,"ext":"jpg","name":"第122话","comic":"葬送者芙莉莲"},"277865":{"dir":"/3/26824/737774","pages":18,"ext":"jpg","name":"第123话","comic":"葬送者芙莉莲"},"277866":{"dir":"/3/26824/739326","pages":18,"ext":"jpg","name":"第124话","comic":"葬送者芙莉莲"},"277868":{"dir":"/3/26824/741403","pages":20,"ext":"jpg","name":"第125话 家人","comic":"葬送者芙莉莲"},"277869":{"dir":"/3/26824/742720","pages":18,"ext":"jpg","name":"第126话 新的任务","comic":"葬送者芙莉莲"},"277870":{"dir":"/3/26824/744799","pages":18,"ext":"jpg","name":"第127话","comic":"葬送者芙莉莲"},"277871":{"dir":"/3/26824/751376","pages":20,"ext":"jpg","name":"第128话","comic":"葬送者芙莉莲"},"277872":{"dir":"/3/26824/751842","pages":18,"ext":"jpg","name":"第129话","comic":"葬送者芙莉莲"},"277873":{"dir":"/3/26824/754944","pages":20,"ext":"jpg","name":"第130话","comic":"葬送者芙莉莲"},"277874":{"dir":"/3/26824/769786","pages":20,"ext":"jpg","name":"第131话","comic":"葬送者芙莉莲"},"277875":{"dir":"/3/26824/773358","pages":18,"ext":"jpg","name":"第132话","comic":"葬送者芙莉莲"},"277876":{"dir":"/3/26824/775649","pages":18,"ext":"jpg","name":"第133话","comic":"葬送者芙莉莲"},"277877":{"dir":"/3/26824/777694","pages":18,"ext":"jpg","name":"第134话","comic":"葬送者芙莉莲"},"277878":{"dir":"/3/26824/779924","pages":16,"ext":"jpg","name":"第135话","comic":"葬送者芙莉莲"},"277879":{"dir":"/3/26824/782537","pages":18,"ext":"jpg","name":"第136话 重逢","comic":"葬送者芙莉莲"},"277880":{"dir":"/3/26824/785093","pages":18,"ext":"jpg","name":"第137话","comic":"葬送者芙莉莲"},"277881":{"dir":"/3/26824/786974","pages":18,"ext":"jpg","name":"第138话 叛军","comic":"葬送者芙莉莲"},"277882":{"dir":"/3/26824/790600","pages":18,"ext":"jpg","name":"第139话","comic":"葬送者芙莉莲"},"277883":{"dir":"/3/26824/793242","pages":18,"ext":"jpg","name":"第140话","comic":"葬送者芙莉莲"},"277884":{"dir":"/3/26824/826521","pages":20,"ext":"jpg","name":"第141话","comic":"葬送者芙莉莲"},"277885":{"dir":"/3/26824/828713","pages":18,"ext":"jpg","name":"第142话","comic":"葬送者芙莉莲"},"277886":{"dir":"/3/26824/830591","pages":20,"ext":"jpg","name":"第143话","comic":"葬送者芙莉莲"},"277887":{"dir":"/3/26824/832502","pages":15,"ext":"jpg","name":"第144话","comic":"葬送者芙莉莲"},"277892":{"dir":"/3/26824/834320","pages":16,"ext":"jpg","name":"第145话","comic":"葬送者芙莉莲"},"277895":{"dir":"/3/26824/836093","pages":18,"ext":"jpg","name":"第146话","comic":"葬送者芙莉莲"},"277902":{"dir":"/3/26824/837996","pages":15,"ext":"png","name":"第147话","comic":"葬送者芙莉莲"},"2300633":{"dir":"/3/26824/887143","pages":196,"ext":"jpg","name":"12","comic":"葬送者芙莉莲"},"223281":{"dir":"/3/22613/773654","pages":214,"ext":"jpg","name":"第01卷","comic":"我，当备胎女友就行了"},"223246":{"dir":"/3/22613/656200","pages":54,"ext":"jpg","name":"第01话","comic":"我，当备胎女友就行了"},"223247":{"dir":"/3/22613/679798","pages":17,"ext":"webp","name":"第02话","comic":"我，当备胎女友就行了"},"2654496":{"dir":"$jp$/3/22613/925424/684","pages":230,"ext":"jpg","name":"第02卷","comic":"我，当备胎女友就行了"},"223249":{"dir":"/3/22613/702674","pages":18,"ext":"jpg","name":"第3.1话","comic":"我，当备胎女友就行了"},"223250":{"dir":"/3/22613/702675","pages":20,"ext":"jpg","name":"第3.2话","comic":"我，当备胎女友就行了"},"223251":{"dir":"/3/22613/702676","pages":24,"ext":"jpg","name":"第3.3话","comic":"我，当备胎女友就行了"},"223253":{"dir":"/3/22613/702677","pages":20,"ext":"jpg","name":"第4.1话","comic":"我，当备胎女友就行了"},"223254":{"dir":"/3/22613/721044","pages":18,"ext":"webp","name":"第4.2话","comic":"我，当备胎女友就行了"},"223255":{"dir":"/3/22613/723271","pages":24,"ext":"jpg","name":"第5.1话","comic":"我，当备胎女友就行了"},"223262":{"dir":"/3/22613/729360","pages":19,"ext":"jpg","name":"第5.2话","comic":"我，当备胎女友就行了"},"223263":{"dir":"/3/22613/785777","pages":21,"ext":"jpg","name":"第5.3话","comic":"我，当备胎女友就行了"},"223265":{"dir":"/3/22613/787609","pages":25,"ext":"jpg","name":"6.1话","comic":"我，当备胎女友就行了"},"223266":{"dir":"/3/22613/789508","pages":26,"ext":"jpg","name":"第6.2话","comic":"我，当备胎女友就行了"},"223267":{"dir":"/3/22613/791769","pages":21,"ext":"jpg","name":"第6.3话","comic":"我，当备胎女友就行了"},"223268":{"dir":"/3/22613/794189","pages":19,"ext":"jpg","name":"第7.1话","comic":"我，当备胎女友就行了"},"223269":{"dir":"/3/22613/800690","pages":22,"ext":"jpg","name":"第7.2话","comic":"我，当备胎女友就行了"},"223270":{"dir":"/3/22613/801728","pages":49,"ext":"jpg","name":"第7.3话","comic":"我，当备胎女友就行了"},"223272":{"dir":"/3/22613/805048","pages":23,"ext":"jpg","name":"第08话","comic":"我，当备胎女友就行了"},"223273":{"dir":"/3/22613/806453","pages":18,"ext":"jpg","name":"第9.1话","comic":"我，当备胎女友就行了"},"223275":{"dir":"/3/22613/807135","pages":12,"ext":"jpg","name":"第9.2话","comic":"我，当备胎女友就行了"},"223279":{"dir":"/3/22613/827430","pages":23,"ext":"jpg","name":"第9.3话","comic":"我，当备胎女友就行了"},"223280":{"dir":"/3/22613/828100","pages":14,"ext":"jpg","name":"第10.1话","comic":"我，当备胎女友就行了"},"911600":{"dir":"/3/22613/849758","pages":25,"ext":"jpg","name":"第10.2话","comic":"我，当备胎女友就行了"},"1954162":{"dir":"/3/22613/857878","pages":19,"ext":"jpg","name":"第10.3话","comic":"我，当备胎女友就行了"},"1954193":{"dir":"/3/22613/858713","pages":17,"ext":"jpg","name":"第11.1话","comic":"我，当备胎女友就行了"},"1954247":{"dir":"/3/22613/861593","pages":19,"ext":"jpg","name":"第11.2话","comic":"我，当备胎女友就行了"},"2084048":{"dir":"/3/22613/863661","pages":22,"ext":"jpg","name":"第11.3话","comic":"我，当备胎女友就行了"},"2252552":{"dir":"/3/22613/871100","pages":20,"ext":"jpg","name":"第12.1话","comic":"我，当备胎女友就行了"},"2255921":{"dir":"/3/22613/872764","pages":17,"ext":"jpg","name":"第12.2话","comic":"我，当备胎女友就行了"},"2278950":{"dir":"/3/22613/881843","pages":20,"ext":"jpg","name":"第13.1话","comic":"我，当备胎女友就行了"},"2312043":{"dir":"/3/22613/889250","pages":18,"ext":"jpg","name":"第13.2话","comic":"我，当备胎女友就行了"},"2356860":{"dir":"/3/22613/894865","pages":22,"ext":"jpg","name":"第13.3话","comic":"我，当备胎女友就行了"},"2399269":{"dir":"/3/22613/900263","pages":17,"ext":"jpg","name":"第14.1话","comic":"我，当备胎女友就行了"},"2501272":{"dir":"/3/22613/909314","pages":18,"ext":"jpg","name":"第14.2话","comic":"我，当备胎女友就行了"},"2607454":{"dir":"$jp$/3/22613/918781/986","pages":17,"ext":"jpg","name":"第14.3话","comic":"我，当备胎女友就行了"},"2689246":{"dir":"$jp$/3/22613/927132/629","pages":20,"ext":"jpg","name":"第14.4话","comic":"我，当备胎女友就行了"}};
+
+/* ============ MD5 ============ */
+const MD5=(function(){
+  function rl(n,c){return(n<<c)|(n>>>(32-c))}
+  function ad(a,b){return(a+b)|0}
+  function cmn(q,a,b,x,s,t){a=ad(ad(a,q),ad(x,t));return ad(rl(a,s),b)}
+  function ff(a,b,c,d,x,s,t){return cmn((b&c)|((~b)&d),a,b,x,s,t)}
+  function gg(a,b,c,d,x,s,t){return cmn((b&d)|(c&(~d)),a,b,x,s,t)}
+  function hh(a,b,c,d,x,s,t){return cmn(b^c^d,a,b,x,s,t)}
+  function ii(a,b,c,d,x,s,t){return cmn(c^(b|(~d)),a,b,x,s,t)}
+  function toBytes(s){
+    var b=[],i;
+    for(i=0;i<s.length;i++){
+      var c=s.charCodeAt(i);
+      if(c<128)b.push(c);
+      else if(c<2048){b.push(192|(c>>6),128|(c&63))}
+      else if(c<55296||c>=57344){b.push(224|(c>>12),128|((c>>6)&63),128|(c&63))}
+      else{i++;var c2=s.charCodeAt(i);c=65536+(((c&1023)<<10)|(c2&1023));
+        b.push(240|(c>>18),128|((c>>12)&63),128|((c>>6)&63),128|(c&63))}
+    }
+    return b;
+  }
+  return function(str){
+    var bytes=toBytes(str),n=bytes.length;
+    var words=[],i;
+    for(i=0;i<n;i++)words[i>>2]|=bytes[i]<<((i%4)*8);
+    words[n>>2]|=0x80<<((n%4)*8);
+    var len=n*8;
+    words[(((n+8)>>6)+1)*16-2]=len&0xffffffff;
+    words[(((n+8)>>6)+1)*16-1]=Math.floor(len/0x100000000);
+    var a=1732584193,b=-271733879,c=-1732584194,d=271733878;
+    for(i=0;i<words.length;i+=16){
+      var oa=a,ob=b,oc=c,od=d;
+      a=ff(a,b,c,d,words[i+0],7,-680876936);
+      d=ff(d,a,b,c,words[i+1],12,-389564586);
+      c=ff(c,d,a,b,words[i+2],17,606105819);
+      b=ff(b,c,d,a,words[i+3],22,-1044525330);
+      a=ff(a,b,c,d,words[i+4],7,-176418897);
+      d=ff(d,a,b,c,words[i+5],12,1200080426);
+      c=ff(c,d,a,b,words[i+6],17,-1473231341);
+      b=ff(b,c,d,a,words[i+7],22,-45705983);
+      a=ff(a,b,c,d,words[i+8],7,1770035416);
+      d=ff(d,a,b,c,words[i+9],12,-1958414417);
+      c=ff(c,d,a,b,words[i+10],17,-42063);
+      b=ff(b,c,d,a,words[i+11],22,-1990404162);
+      a=ff(a,b,c,d,words[i+12],7,1804603682);
+      d=ff(d,a,b,c,words[i+13],12,-40341101);
+      c=ff(c,d,a,b,words[i+14],17,-1502002290);
+      b=ff(b,c,d,a,words[i+15],22,1236535329);
+      a=gg(a,b,c,d,words[i+1],5,-165796510);
+      d=gg(d,a,b,c,words[i+6],9,-1069501632);
+      c=gg(c,d,a,b,words[i+11],14,643717713);
+      b=gg(b,c,d,a,words[i+0],20,-373897302);
+      a=gg(a,b,c,d,words[i+5],5,-701558691);
+      d=gg(d,a,b,c,words[i+10],9,38016083);
+      c=gg(c,d,a,b,words[i+15],14,-660478335);
+      b=gg(b,c,d,a,words[i+4],20,-405537848);
+      a=gg(a,b,c,d,words[i+9],5,568446438);
+      d=gg(d,a,b,c,words[i+14],9,-1019803690);
+      c=gg(c,d,a,b,words[i+3],14,-187363961);
+      b=gg(b,c,d,a,words[i+8],20,1163531501);
+      a=gg(a,b,c,d,words[i+13],5,-1444681467);
+      d=gg(d,a,b,c,words[i+2],9,-51403784);
+      c=gg(c,d,a,b,words[i+7],14,1735328473);
+      b=gg(b,c,d,a,words[i+12],20,-1926607734);
+      a=hh(a,b,c,d,words[i+5],4,-378558);
+      d=hh(d,a,b,c,words[i+8],11,-2022574463);
+      c=hh(c,d,a,b,words[i+11],16,1839030562);
+      b=hh(b,c,d,a,words[i+14],23,-35309556);
+      a=hh(a,b,c,d,words[i+1],4,-1530992060);
+      d=hh(d,a,b,c,words[i+4],11,1272893353);
+      c=hh(c,d,a,b,words[i+7],16,-155497632);
+      b=hh(b,c,d,a,words[i+10],23,-1094730640);
+      a=hh(a,b,c,d,words[i+13],4,681279174);
+      d=hh(d,a,b,c,words[i+0],11,-358537222);
+      c=hh(c,d,a,b,words[i+3],16,-722521979);
+      b=hh(b,c,d,a,words[i+6],23,76029189);
+      a=hh(a,b,c,d,words[i+9],4,-640364487);
+      d=hh(d,a,b,c,words[i+12],11,-421815835);
+      c=hh(c,d,a,b,words[i+15],16,530742520);
+      b=hh(b,c,d,a,words[i+2],23,-995338651);
+      a=ii(a,b,c,d,words[i+0],6,-198630844);
+      d=ii(d,a,b,c,words[i+7],10,1126891415);
+      c=ii(c,d,a,b,words[i+14],15,-1416354905);
+      b=ii(b,c,d,a,words[i+5],21,-57434055);
+      a=ii(a,b,c,d,words[i+12],6,1700485571);
+      d=ii(d,a,b,c,words[i+3],10,-1894986606);
+      c=ii(c,d,a,b,words[i+10],15,-1051523);
+      b=ii(b,c,d,a,words[i+1],21,-2054922799);
+      a=ii(a,b,c,d,words[i+8],6,1873313359);
+      d=ii(d,a,b,c,words[i+15],10,-30611744);
+      c=ii(c,d,a,b,words[i+6],15,-1560198380);
+      b=ii(b,c,d,a,words[i+13],21,1309151649);
+      a=ii(a,b,c,d,words[i+4],6,-145523070);
+      d=ii(d,a,b,c,words[i+11],10,-1120210379);
+      c=ii(c,d,a,b,words[i+2],15,718787259);
+      b=ii(b,c,d,a,words[i+9],21,-343485551);
+      a=ad(a,oa);b=ad(b,ob);c=ad(c,oc);d=ad(d,od);
+    }
+    function hex(n){
+      var s="",j;
+      for(j=0;j<4;j++)s+=((n>>(j*8+4))&15).toString(16)+((n>>(j*8))&15).toString(16);
+      return s;
+    }
+    return hex(a)+hex(b)+hex(c)+hex(d);
+  };
+})();
+
+/* ============ 工具 ============ */
+function toast(msg){
+  const el=document.getElementById('toast');
+  el.textContent=msg;el.classList.add('show');
+  clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('show'),1800);
+}
+function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function picUrl(p){
+  if(!p)return '';
+  if(p.startsWith('$jp$'))p=p.slice(4);
+  if(/^https?:\/\//.test(p))return p;
+  return PIC+p;
+}
+
+/* ============ 接口 ============ */
+async function api(path, query){
+  const t=Math.floor(Date.now()/1000).toString();
+  const sig=MD5(SECRET+path+t);
+  const url=BASE+path+(query||'')+(query?'&':'?')+'lzsign='+sig+'&t='+t;
+  const r=await fetch(url,{headers:{'User-Agent':'okhttp/4.12.0'}});
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  return r.json();
+}
+
+/* ============ 首页 ============ */
+async function loadHome(){
+  const box=document.getElementById('homeList');
+  box.innerHTML='<div class="sec-title"><span class="spin"></span>加载中…</div>';
+  try{
+    const d=await api('/app/api/home/data');
+    const groups=(d.data&&d.data.home_content_list)||[];
+    let html='';
+    groups.forEach(g=>{
+      const list=g.comic_list||[];
+      if(!list.length)return;
+      html+='<div class="sec-title">'+esc(g.title||g.name||'推荐')+'</div><div class="list">';
+      list.forEach(c=>{html+=cardHtml(c)});
+      html+='</div>';
+    });
+    box.innerHTML=html||'<div class="sec-title">没有数据</div>';
+  }catch(e){
+    box.innerHTML='<div class="sec-title">加载失败：'+esc(e.message)+'</div>';
+  }
+}
+function cardHtml(c){
+  return '<div class="card" onclick="openDetail('+c.id+')">'
+    +'<img loading="lazy" src="'+esc(picUrl(c.picY||c.picX||''))+'" onerror="this.style.visibility=\'hidden\'">'
+    +'<div class="info"><div class="name">'+esc(c.name)+'</div>'
+    +'<div class="meta">'+esc(c.author||'')+'</div>'
+    +'<div class="meta"><span class="tag">'+esc(c.tags||'')+'</span>'+esc(c.nums?c.nums+'话':'')+'</div>'
+    +'</div></div>';
+}
+
+async function doSearch(){
+  const q=document.getElementById('q').value.trim();
+  if(!q)return;
+  const box=document.getElementById('homeList');
+  box.innerHTML='<div class="sec-title"><span class="spin"></span>搜索中…</div>';
+  try{
+    const d=await api('/app/api/search/full','?q='+encodeURIComponent(q)+'&page=1');
+    const list=(d.data&&d.data.search_full)||[];
+    if(!list.length){box.innerHTML='<div class="sec-title">没找到</div>';return}
+    let html='<div class="sec-title">搜索到 '+list.length+' 部</div><div class="list">';
+    list.forEach(c=>{html+=cardHtml(c)});
+    box.innerHTML=html+'</div>';
+  }catch(e){
+    box.innerHTML='<div class="sec-title">搜索失败：'+esc(e.message)+'</div>';
+  }
+}
+
+/* ============ 详情 ============ */
+let curComic=null;
+async function openDetail(id){
+  showPage('detail');
+  document.getElementById('dTitle').textContent='加载中…';
+  document.getElementById('detailBody').innerHTML='<div class="sec-title"><span class="spin"></span>加载中…</div>';
+  try{
+    const d=await api('/app/api/v2/detail/'+id);
+    const c=(d.data&&d.data.data)||d.data||d;
+    curComic=c;
+    document.getElementById('dTitle').textContent=c.name||'详情';
+    const chs=c.chapters||[];
+    let html='<div class="detail-head">'
+      +'<img src="'+esc(picUrl(c.picY||c.picX||''))+'" onerror="this.style.visibility=\'hidden\'">'
+      +'<div class="dh"><h2>'+esc(c.name)+'</h2>'
+      +'<div class="au">'+esc(c.author||'')+'</div>'
+      +'<div class="st">'+esc(c.tags||'')+' · 共 '+chs.length+' 话</div>'
+      +'</div></div>';
+    if(c.content)html+='<div class="desc">'+esc(c.content)+'</div>';
+    html+='<div class="sec-title">章节（从下往上是最新）</div><div class="chapters">';
+    chs.forEach((ch,i)=>{
+      const read=localStorage.getItem('read_'+ch.id)?'<span class="read">已读</span>':'';
+      html+='<div class="ch-item" onclick="openChapter('+i+')"><span>'+esc(ch.name)+'</span>'+read+'</div>';
+    });
+    html+='</div>';
+    document.getElementById('detailBody').innerHTML=html;
+  }catch(e){
+    document.getElementById('detailBody').innerHTML='<div class="sec-title">加载失败：'+esc(e.message)+'</div>';
+  }
+}
+
+/* ============ 阅读 ============ */
+let curChIdx=-1, curPageState=null;
+
+function openChapter(idx){
+  if(!curComic)return;
+  const chs=curComic.chapters||[];
+  if(idx<0||idx>=chs.length)return;
+  curChIdx=idx;
+  const ch=chs[idx];
+  showPage('reader');
+  document.getElementById('rTitle').textContent=ch.name;
+  document.getElementById('btnPrev').disabled=(idx<=0);
+  document.getElementById('btnNext').disabled=(idx>=chs.length-1);
+  document.getElementById('pages').innerHTML='<div class="ph"><span class="spin"></span>正在加载…</div>';
+  document.getElementById('readerFooter').innerHTML='';
+  window.scrollTo(0,0);
+  localStorage.setItem('read_'+ch.id,'1');
+
+  const known=PICS_MAP[String(ch.id)];
+  let dir,ext,startAt=1;
+  if(known){
+    dir=known.dir;ext=known.ext||'jpg';
+  }else if(ch.cover){
+    dir=ch.cover.replace(/\.[A-Za-z0-9]{2,5}$/,'');
+    const m=ch.cover.match(/\.([A-Za-z0-9]{2,5})$/);
+    ext=m?m[1].toLowerCase():'jpg';
+  }else{
+    document.getElementById('pages').innerHTML='<div class="ph">这一话没有图片信息</div>';
+    return;
+  }
+  curPageState={dir,ext,rendered:0,ch,total:known?known.pages:0};
+  renderBatch(BATCH);
+}
+
+function renderBatch(count){
+  const st=curPageState;
+  if(!st)return;
+  const box=document.getElementById('pages');
+  if(st.rendered===0)box.innerHTML='';
+  const frag=document.createDocumentFragment();
+  for(let i=0;i<count;i++){
+    const p=st.rendered+i+1;
+    const im=document.createElement('img');
+    im.loading='lazy';
+    im.decoding='async';
+    im.alt='第'+p+'页';
+    im.onerror=function(){
+      /* 空页直接收起；但前 3 页失败说明可能是网络/目录问题，保留提示 */
+      if(p>3){this.classList.add('bad');this.style.display='none'}
+      else{this.classList.add('bad');this.alt='第'+p+'页加载失败，点这里重试';this.onclick=()=>{this.src=PIC+st.dir+'/'+p+'.'+st.ext+'?r='+Date.now();this.onclick=null}}
+    };
+    im.src=PIC+st.dir+'/'+p+'.'+st.ext;
+    frag.appendChild(im);
+  }
+  box.appendChild(frag);
+  st.rendered+=count;
+  updateFooter();
+}
+
+function updateFooter(){
+  const st=curPageState;
+  if(!st)return;
+  const known=PICS_MAP[String(st.ch.id)];
+  const foot=document.getElementById('readerFooter');
+  if(known){
+    const done=st.rendered>=st.total;
+    foot.innerHTML='<div>— 已加载 '+st.rendered+'/'+st.total+' 页'+(done?'，本话完':'')+' —</div>'
+      +(done?'':'<button onclick="renderBatch(BATCH)">继续加载</button>')
+      +'<button onclick="prevChapter()">上一话</button>'
+      +'<button onclick="nextChapter()">下一话</button>'
+      +'<button onclick="closeReader()">返回目录</button>';
+  }else{
+    foot.innerHTML='<div>已加载 '+st.rendered+' 页（空页会自动隐藏）</div>'
+      +'<button onclick="renderBatch(BATCH)">加载更多</button>'
+      +'<button onclick="prevChapter()">上一话</button>'
+      +'<button onclick="nextChapter()">下一话</button>'
+      +'<button onclick="closeReader()">返回目录</button>';
+  }
+}
+
+/* 触底自动加载更多 */
+window.addEventListener('scroll',()=>{
+  if(document.getElementById('reader').classList.contains('hide'))return;
+  const st=curPageState;
+  if(!st)return;
+  const known=PICS_MAP[String(st.ch.id)];
+  if(known && st.rendered>=st.total)return;
+  if(window.innerHeight+window.scrollY>document.body.offsetHeight-700){
+    renderBatch(BATCH);
+  }
+});
+
+function prevChapter(){if(curChIdx>0)openChapter(curChIdx-1)}
+function nextChapter(){
+  if(!curComic)return;
+  const chs=curComic.chapters||[];
+  if(curChIdx<chs.length-1)openChapter(curChIdx+1);
+  else toast('已经是最后一话');
+}
+function closeReader(){
+  showPage('detail');
+  if(curComic)openDetail(curComic.id);
+}
+function goHome(){showPage('home');loadHome()}
+
+function showPage(name){
+  ['home','detail','reader'].forEach(k=>{
+    document.getElementById(k).classList.toggle('hide',k!==name);
+  });
+  window.scrollTo(0,0);
+}
+
+document.getElementById('q').addEventListener('keydown',e=>{if(e.key==='Enter')doSearch()});
+loadHome();
+</script>
+</body>
+</html>
